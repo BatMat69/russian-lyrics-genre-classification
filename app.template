@@ -1,0 +1,30 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Лирика — жанр песни</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1120px;padding:5vh 4%;background:#101622;color:#faf8f3;font:17px/1.5 "Segoe UI",sans-serif}header,nav,.row{display:flex;justify-content:space-between;align-items:center}header{color:#ffcf59;font-weight:600;letter-spacing:2px}h1{font:normal clamp(32px,5vw,58px) Georgia;margin:35px 0 25px}main{display:grid;grid-template-columns:1.2fr 1fr;gap:40px}textarea,section{border:1px solid #384256;border-radius:16px;background:#1a2333;color:inherit;padding:22px;width:100%}textarea{font:inherit;height:290px;resize:vertical;margin:10px 0}button{cursor:pointer;background:#ffcf59;color:#102637;font:bold 16px Arial;padding:15px 20px;border:0;border-radius:30px}button.alt{background:none;color:#ffdb83;padding:8px}p,small{color:#bbc6db}h2{font:36px Georgia;margin:10px 0 18px}.bar{height:8px;background:#343e51;margin:7px 0 14px;border-radius:5px}.bar div{height:100%;background:#ffcf59;border-radius:5px}.error{color:#ffc1a2}@media(max-width:720px){main{grid-template-columns:1fr;gap:16px}textarea{height:220px}nav{flex-wrap:wrap}}
+</style>
+<header>ЛИРИКА<small>Офлайн</small></header><h1>На какой жанр похож текст?</h1>
+<main><article><nav><label for="song">Текст на русском</label><button class="alt" id="sample">Вставить пример</button></nav>
+<textarea id="song" placeholder="Вставьте куплет и припев…" maxlength="30000"></textarea>
+<nav><button id="go">Определить жанр</button><button class="alt" id="clear">Очистить</button></nav></article>
+<section aria-live="polite" id="result"></section></main>
+<p>Учебная модель учитывает только слова. Жанры взяты из карточек исполнителей Яндекс Музыки. Для шансона данных мало. Модель не распознала ни одного из 28 тестовых примеров этого жанра.</p>
+<script>
+const M=__MODEL__,q=id=>document.getElementById(id),song=q('song'),out=q('result');
+function reset(){out.innerHTML='<small>Результат</small><h2>Жду текст песни</h2><p>Лучше всего подойдёт текст от 30 до 1 500 слов. Здесь появятся вероятности для рэпа, поп-музыки, рока и шансона.</p>'}
+reset();song.oninput=reset;q('clear').onclick=()=>{song.value='';reset();song.focus()};
+q('sample').onclick=()=>{song.value='Снова за окнами гаснут огни,\nТы мне сегодня во сне позвони.\nЯ до рассвета считаю минуты,\nНаше с тобою последнее утро.\n\nПросто останься, останься со мной,\nСлышишь, как дождь засыпает весной?';reset()};
+function predict(s){
+const w=s.toLowerCase().replace(/\[[^\]]*\]|https?:\/\/\S+/g,' ').replace(/ё/g,'е').match(/[а-я]+/g)||[];
+if(w.length<5||w.length>1500)throw Error('Введите от 5 до 1 500 русских слов.');
+let counts=new Map(),z=M.bias.slice(),norm=0;
+for(let a of w)if(M.words[a])counts.set(a,1+(counts.get(a)||0));
+if(!counts.size)throw Error('Нет знакомых слов. Попробуйте другой фрагмент.');
+for(let [a,n] of counts){let v=M.words[a],t=v[0]*(M.log?1+Math.log(n):n);norm+=t*t}
+for(let [a,n] of counts){let v=M.words[a],t=v[0]*(M.log?1+Math.log(n):n)/Math.sqrt(norm);z=z.map((x,i)=>x+t*v[i+1])}
+let ex=z.map(x=>Math.exp(x-Math.max(...z)));return ex.map(x=>x/ex.reduce((a,b)=>a+b))}
+q('go').onclick=()=>{try{let r=predict(song.value).map((p,i)=>[M.names[i],p*100]).sort((a,b)=>b[1]-a[1]);
+out.innerHTML='<small>Наиболее вероятный жанр исполнителя</small><h2>'+r[0][0]+'</h2>'+r.map(([a,p])=>'<div class="row">'+a+'<b>'+p.toFixed(1).replace('.',',')+' %</b></div><div class="bar"><div style="width:'+p+'%"></div></div>').join('')}
+catch(e){out.textContent=e.message;out.innerHTML='<h2 class="error">Проверьте текст</h2>'+out.innerHTML}}
+</script></html>
+
+
